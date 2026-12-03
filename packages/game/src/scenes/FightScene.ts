@@ -525,12 +525,15 @@ export class FightScene extends Phaser.Scene {
   /**
    * Online, sem quadros (aba escondida, janela coberta ou minimizada): a luta
    * avança por aqui, sem desenhar, para os outros não ficarem esperando. O
-   * lutador deste lado fica parado (perder o foco solta as teclas).
+   * lutador deste lado fica parado (perder o foco solta as teclas). Segue a sala
+   * daqui também: sem isso, quem votou na revanche e foi para outra janela não
+   * começa a partida nova, e todos ficam esperando o input dele.
    */
   private readonly backgroundBeat = (): void => {
-    if (this.leaving || !this.onlineMatch || !this.scene.isActive()) return;
+    if (this.leaving || !this.net || !this.scene.isActive()) return;
     const now = performance.now();
     if (now - this.lastFrameAt < BACKGROUND_AFTER_MS) return;
+    if (this.followRoom() || !this.onlineMatch) return;
     const elapsed = now - this.lastAdvanceAt;
     this.lastAdvanceAt = now;
     this.ranInBackground = true;
@@ -814,6 +817,8 @@ export class FightScene extends Phaser.Scene {
     const net = this.net;
     const match = net?.match;
     if (!net || !match) return this.localInputs(sampled);
+    // a sala já está em outra partida e esta cena ainda não a seguiu: a fita dela não é desta luta
+    if (match.seq !== this.matchId) return null;
     // os inputs que faltam para o outro lado continuam indo, mesmo depois do fim
     if (this.state.phase === 'over') {
       net.sendInputs();
